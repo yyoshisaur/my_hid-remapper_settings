@@ -1,0 +1,46 @@
+name: RP2040-Zero ファームウェアのビルド
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: ボード設定を取得
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: HID Remapper のフォークを取得
+        uses: actions/checkout@v6
+        with:
+          repository: yyoshisaur/hid-remapper
+          path: hid-remapper
+          submodules: true
+          persist-credentials: false
+
+      - name: ビルドに必要なパッケージをインストール
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            gcc-arm-none-eabi libnewlib-arm-none-eabi libstdc++-arm-none-eabi-newlib srecord
+
+      - name: RP2040-Zero 用のファームウェアをビルド
+        run: |
+          cp waveshare_rp2040_zero_remapper.h hid-remapper/firmware/src/boards/
+          cmake -S hid-remapper/firmware -B build -DPICO_BOARD=waveshare_rp2040_zero_remapper
+          cmake --build build --parallel --target remapper remapper_dual_a remapper_dual_b
+
+      - name: UF2 ファイルをアップロード
+        uses: actions/upload-artifact@v7
+        with:
+          name: waveshare-rp2040-zero-remapper
+          path: |
+            build/remapper.uf2
+            build/remapper_dual_a.uf2
+            build/remapper_dual_b.uf2
+          if-no-files-found: error
